@@ -3,7 +3,7 @@
   "name": "CardTracker",
   "author": "gilbio",
   "description": "Adds stats to cards played, tracking the number of times a card (including those with the same name) is played, damage dealt, cards drawn (when applicable), and more.",
-  "version": "v1.1",
+  "version": "v1.2",
   "has_pck": false,
   "has_dll": true,
   "dependencies": [],
