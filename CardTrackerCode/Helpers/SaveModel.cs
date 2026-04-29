@@ -1,0 +1,250 @@
+using System.Linq;
+using Godot;
+
+public static class SaveModel
+{
+    private static string SingleplayerSavePath =>
+        Path.Combine(OS.GetUserDataDir(), "CardTracker", "singleplayer_save.json");
+    private static string MultiplayerSavePath =>
+        Path.Combine(OS.GetUserDataDir(), "CardTracker", "multiplayer_save.json");
+
+    public static void SaveSingleplayerSave(
+        Dictionary<string, ICardInfo> cardStats,
+        int currentCombatID,
+        int currentRound
+    )
+    {
+        try
+        {
+            ModLog.Info("Saving singleplayer save...");
+
+            // Godot's JSON parser works best with Godot.Collections
+            var dataToSave = new Godot.Collections.Dictionary
+            {
+                { "CurrentCombatID", currentCombatID },
+                { "CurrentRound", currentRound },
+                { "CardStats", ConvertToGodotDict(cardStats) },
+            };
+
+            string jsonString = Json.Stringify(dataToSave, "\t");
+
+            string? dir = Path.GetDirectoryName(SingleplayerSavePath);
+            if (dir != null && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            File.WriteAllText(SingleplayerSavePath, jsonString);
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error saving singleplayer save!", e);
+        }
+    }
+
+    public static SingleplayerSaveData? LoadSingleplayerSave()
+    {
+        try
+        {
+            if (!File.Exists(SingleplayerSavePath))
+                return null;
+
+            string jsonText = File.ReadAllText(SingleplayerSavePath);
+            var json = new Json();
+
+            if (json.Parse(jsonText) != Error.Ok)
+            {
+                ModLog.Warning(
+                    $"JSON Parse Error: {json.GetErrorMessage()} at line {json.GetErrorLine()}"
+                );
+                return null;
+            }
+
+            var data = json.Data.AsGodotDictionary();
+
+            return new SingleplayerSaveData
+            {
+                CurrentCombatID = (int)data["CurrentCombatID"],
+                CurrentRound = (int)data["CurrentRound"],
+                CardStats = ConvertToCSharpDict(data["CardStats"].AsGodotDictionary()),
+            };
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error loading singleplayer save!", e);
+            return null;
+        }
+    }
+
+    public static void SaveMultiplayerSave(
+        Dictionary<string, ICardInfo> cardStats,
+        int currentCombatID,
+        int currentRound
+    )
+    {
+        try
+        {
+            ModLog.Info("Saving multiplayer save...");
+
+            var dataToSave = new Godot.Collections.Dictionary
+            {
+                { "CurrentCombatID", currentCombatID },
+                { "CurrentRound", currentRound },
+                { "CardStats", ConvertToGodotDict(cardStats) },
+            };
+
+            string jsonString = Json.Stringify(dataToSave, "\t");
+
+            string? dir = Path.GetDirectoryName(MultiplayerSavePath);
+            if (dir != null && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            File.WriteAllText(MultiplayerSavePath, jsonString);
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error saving multiplayer save!", e);
+        }
+    }
+
+    public static MultiplayerSaveData? LoadMultiplayerSave()
+    {
+        try
+        {
+            if (!File.Exists(MultiplayerSavePath))
+                return null;
+
+            string jsonText = File.ReadAllText(MultiplayerSavePath);
+            var json = new Json();
+
+            if (json.Parse(jsonText) != Error.Ok)
+            {
+                ModLog.Warning(
+                    $"JSON Parse Error: {json.GetErrorMessage()} at line {json.GetErrorLine()}"
+                );
+                return null;
+            }
+
+            var data = json.Data.AsGodotDictionary();
+
+            return new MultiplayerSaveData
+            {
+                CurrentCombatID = (int)data["CurrentCombatID"],
+                CurrentRound = (int)data["CurrentRound"],
+                CardStats = ConvertToCSharpDict(data["CardStats"].AsGodotDictionary()),
+            };
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error loading multiplayer save!", e);
+            return null;
+        }
+    }
+
+    public static void DeleteMultiplayerSave()
+    {
+        try
+        {
+            if (File.Exists(MultiplayerSavePath))
+            {
+                File.Delete(MultiplayerSavePath);
+                ModLog.Info("Multiplayer save deleted.");
+            }
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error deleting multiplayer save!", e);
+        }
+    }
+
+    public static void DeleteSingleplayerSave()
+    {
+        try
+        {
+            if (File.Exists(SingleplayerSavePath))
+            {
+                File.Delete(SingleplayerSavePath);
+                ModLog.Info("Singleplayer save deleted.");
+            }
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error deleting singleplayer save!", e);
+        }
+    }
+
+    #region Helper Methods for Godot Conversion
+
+    private static Godot.Collections.Dictionary ConvertToGodotDict(
+        Dictionary<string, ICardInfo> cardStats
+    )
+    {
+        var dict = new Godot.Collections.Dictionary();
+        foreach (var kvp in cardStats)
+        {
+            // We manually build a dictionary for each info object
+            var stats = new Godot.Collections.Dictionary
+            {
+                { "Type", kvp.Value.GetType().Name },
+                { "TimesPlayed", kvp.Value.TimesPlayed },
+                { "TimesDrawn", kvp.Value.TimesDrawn },
+            };
+
+            // Add specific logic for PowerCardInfo if needed
+            if (kvp.Value is PowerCardInfo p)
+            {
+                stats["RoundsActive"] = p.RoundsActive;
+                stats["TotalRoundsPassed"] = p.TotalRoundsPassed;
+            }
+
+            dict[kvp.Key] = stats;
+        }
+        return dict;
+    }
+
+    private static Dictionary<string, ICardInfo> ConvertToCSharpDict(
+        Godot.Collections.Dictionary godotDict
+    )
+    {
+        var result = new Dictionary<string, ICardInfo>();
+        foreach (var key in godotDict.Keys)
+        {
+            var stats = godotDict[key].AsGodotDictionary();
+            string type = (string)stats["Type"];
+
+            ICardInfo info = type switch
+            {
+                nameof(AttackCardInfo) => new AttackCardInfo(),
+                nameof(SkillCardInfo) => new SkillCardInfo(),
+                nameof(PowerCardInfo) => new PowerCardInfo(),
+                _ => new AttackCardInfo(), // Default
+            };
+
+            info.TimesPlayed = (int)stats["TimesPlayed"];
+            info.TimesDrawn = (int)stats["TimesDrawn"];
+
+            if (info is PowerCardInfo p)
+            {
+                p.RoundsActive = (int)stats["RoundsActive"];
+                p.TotalRoundsPassed = (int)stats["TotalRoundsPassed"];
+            }
+
+            result[key.AsString()] = info;
+        }
+        return result;
+    }
+
+    #endregion
+}
+
+public class SingleplayerSaveData
+{
+    public required Dictionary<string, ICardInfo> CardStats { get; set; }
+    public int CurrentCombatID { get; set; }
+    public int CurrentRound { get; set; }
+}
+
+public class MultiplayerSaveData
+{
+    public required Dictionary<string, ICardInfo> CardStats { get; set; }
+    public int CurrentCombatID { get; set; }
+    public int CurrentRound { get; set; }
+}

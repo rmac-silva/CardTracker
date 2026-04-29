@@ -1,0 +1,17 @@
+.godot/
+bin/
+/android/
+.git/
+.idea/
+.vs/
+publish/
+Properties/
+packages/
+.editorconfig
+*.user
+Directory.Build.props
+CardTracker.sln
+CardTracker.sln.DotSettings
+ModCover.png
+CardTracker/mod_image.png
+CardTracker-ModCover.psd
