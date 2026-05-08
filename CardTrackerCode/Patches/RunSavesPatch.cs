@@ -25,7 +25,11 @@ public static class LoadMultiplayerPatch
     }
 }
 
-[HarmonyPatch(typeof(RunSaveManager), nameof(RunSaveManager.SaveRun), new Type[] { typeof(SerializableRun), typeof(bool) })]
+[HarmonyPatch(
+    typeof(RunSaveManager),
+    nameof(RunSaveManager.SaveRun),
+    new Type[] { typeof(SerializableRun), typeof(bool) }
+)]
 public static class SaveRunPatch
 {
     static void Prefix(Task __result, SerializableRun save, bool isMultiplayer)
@@ -41,19 +45,38 @@ public static class DeleteCurrentRunSP
     static void Prefix()
     {
         ModLog.Info("Deleting current run, saving relic stat cache...");
-        
 
         CardRegistrar.DeleteCache(false);
     }
 }
+
 [HarmonyPatch(typeof(RunSaveManager), nameof(RunSaveManager.DeleteCurrentMultiplayerRun))]
 public static class DeleteCurrentRunMP
 {
     static void Prefix()
     {
         ModLog.Info("Deleting current run, saving relic stat cache...");
-        
 
         CardRegistrar.DeleteCache(true);
+    }
+}
+
+[HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SaveRunHistory))]
+public static class RunHistorySaver
+{
+    static void Prefix(RunHistory history)
+    {
+        ModLog.Info("Saving run history, saving relic stat cache...");
+        CardRegistrar.SaveRunHistory(history.StartTime);
+    }
+}
+
+[HarmonyPatch(typeof(SaveManager), nameof(SaveManager.LoadRunHistory))]
+public static class RunHistoryLoader
+{
+    static void Postfix(string fileName)
+    {
+        ModLog.Info("Loading run history, loading relic stat cache...");
+        CardRegistrar.LoadRunHistory(fileName);
     }
 }

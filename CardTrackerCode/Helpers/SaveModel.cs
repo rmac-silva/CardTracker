@@ -8,6 +8,9 @@ public static class SaveModel
     private static string MultiplayerSavePath =>
         Path.Combine(OS.GetUserDataDir(), "CardTracker", "multiplayer_save.json");
 
+    private static string RunHistoryPath =>
+        Path.Combine(OS.GetUserDataDir(), "CardTracker", "RunHistory");
+
     public static void SaveSingleplayerSave(
         Dictionary<string, ICardInfo> cardStats,
         int currentCombatID,
@@ -168,6 +171,61 @@ public static class SaveModel
         catch (System.Exception e)
         {
             ModLog.Error("Error deleting singleplayer save!", e);
+        }
+    }
+
+    public static void SaveRunHistory(Dictionary<string, ICardInfo> cardStats, long runStartTime)
+    {
+        try
+        {
+            ModLog.Info("Saving run history...");
+
+            var dataToSave = ConvertToGodotDict(cardStats);
+            string jsonString = Json.Stringify(dataToSave, "\t");
+
+            // Use RunHistoryPath directly
+            if (!Directory.Exists(RunHistoryPath))
+                Directory.CreateDirectory(RunHistoryPath);
+
+            string filePath = Path.Combine(RunHistoryPath, $"{runStartTime}.json");
+            ModLog.Info($"Saving run history to: {filePath}");
+
+            File.WriteAllText(filePath, jsonString);
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error saving run history!", e);
+        }
+    }
+
+    public static Dictionary<string, ICardInfo>? LoadRunHistory(string filename)
+    {
+        try
+        {
+            var runID = filename.Replace(".run", "");
+            ModLog.Info($"Loading {runID} run history...");
+            string path = Path.Combine(RunHistoryPath, $"{runID}.json");
+            if (!File.Exists(path))
+                return null;
+
+            string jsonText = File.ReadAllText(path);
+            var json = new Json();
+
+            if (json.Parse(jsonText) != Error.Ok)
+            {
+                ModLog.Warning(
+                    $"JSON Parse Error: {json.GetErrorMessage()} at line {json.GetErrorLine()}"
+                );
+                return null;
+            }
+
+            var data = json.Data.AsGodotDictionary();
+            return ConvertToCSharpDict(data);
+        }
+        catch (System.Exception e)
+        {
+            ModLog.Error("Error loading run history!", e);
+            return null;
         }
     }
 

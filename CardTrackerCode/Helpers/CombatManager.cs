@@ -12,7 +12,6 @@ public static class CombatManager
 
     public static void InitializeForNewRun()
     {
-        
         _currentRound = 0;
         _currentCombatID = 0;
     }
@@ -56,8 +55,19 @@ public static class CombatManager
 [HarmonyPatch(typeof(CombatRoom), "EnterInternal", new Type[] { typeof(IRunState), typeof(bool) })]
 public static class CombatStartPatch
 {
-    static void Postfix()
+    static void Postfix(CombatRoom __instance, IRunState? runState, bool isRestoringRoomStackBase)
     {
+        if (
+            __instance.RoomType != RoomType.Elite
+            || __instance.RoomType != RoomType.Boss
+            || __instance.RoomType != RoomType.Monster
+        )
+        {
+            ModLog.Info("Entered non-combat room, not notifying CombatManager.");
+            return;
+        }
+
+        ModLog.Info("Entered combat room, notifying CombatManager.");
         CombatManager.NotifyCombatStarted();
     }
 }
@@ -79,6 +89,6 @@ public static class CombatEndPatch
 {
     static void Prefix(IRunState runState, CombatState? combatState, CombatRoom room)
     {
-        CombatManager.NotifyCombatEnded();    
+        CombatManager.NotifyCombatEnded();
     }
 }

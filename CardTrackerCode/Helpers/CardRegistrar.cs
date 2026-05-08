@@ -1,7 +1,9 @@
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
-
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models.Powers;
+using HarmonyLib;
 /// <summary>
 /// This class will hold a dictionary, containing <CardId, ICardInfo> pairs. It will
 /// store the card stats for each card type (Strike, Bash, etc...).
@@ -14,6 +16,7 @@ public static class CardRegistrar
     private static HashSet<CardModel> cardsGeneratedThisCombat = new HashSet<CardModel>();
 
     private static bool _initialized = false;
+    private static int _ignoreNextCreation = 0;
 
     #region Setters
 
@@ -151,7 +154,7 @@ public static class CardRegistrar
     {
         if (currentRound == 1)
         {
-            //Add the initial deck 
+            //Add the initial deck
             return; //Don't update power uptime on the first round, since the combat just started it shouldn't count for uptime purposes
         }
         foreach (var key in cardStats.Keys.ToList())
@@ -178,33 +181,32 @@ public static class CardRegistrar
 
     public static void LoadInitialDeck(IReadOnlyList<CardModel> cards)
     {
+        CombatManager.NotifyCombatEnded(); //Reset the combat state
+
         List<CardModel> cardModels;
-        if(cards == null || cards.Count == 0)
+        if (cards == null || cards.Count == 0)
         {
             ModLog.Warning("Initial deck is empty, attempting to load from player context...");
             var player = LocalContext.GetMe(RunManager.Instance.DebugOnlyGetState());
             cardModels = player != null ? player.Deck.Cards.ToList() : new List<CardModel>();
-
-        } else
+        }
+        else
         {
             cardModels = cards.ToList();
         }
-        
+
         ModLog.Info($"Loading initial deck with {cardModels.Count} cards...");
         try
         {
-            foreach( CardModel card in cardModels)
+            foreach (CardModel card in cardModels)
             {
                 RegisterCardAdded(card);
             }
         }
         catch (System.Exception e)
         {
-            
             ModLog.Error($"Error loading initial deck.", e);
         }
-        
-        
     }
 
     #endregion
@@ -291,6 +293,43 @@ public static class CardRegistrar
         return cardsGeneratedThisCombat.Contains(card);
     }
 
+    public static bool ShouldIgnoreNextCreation()
+    {
+        if (_ignoreNextCreation > 0)
+        {
+            _ignoreNextCreation--;
+            return true;
+        }
+        return false;
+    }
+
+    public static List<IHoverTip> ModifyHoverTooltip(CardModel card)
+    {
+        var baseTooltip = new HoverTip(
+                ModelDb.Power<StrengthPower>(),
+                "Some test description",
+                false
+            );
+
+            var newTooltip = baseTooltip with { Id = "CardTracker_CustomTip", IsSmart = false };
+
+            var traverse = Traverse.Create(newTooltip);
+
+            traverse.Property("Title").SetValue("CardTracker");
+            traverse
+                .Property("Description")
+                .SetValue(CardRegistrar.GetCardInfo(card));
+            traverse.Property("Icon").SetValue(null);
+
+            newTooltip = traverse.GetValue<HoverTip>();
+
+            //Add the new tooltip to the list
+            var modifiedHoverTips = card.HoverTips.ToList();
+            modifiedHoverTips.Add(newTooltip);
+            
+            return modifiedHoverTips;
+    }
+
     #endregion
 
     #region Saving & Loading
@@ -370,6 +409,26 @@ public static class CardRegistrar
         CombatManager.LoadData(data.CurrentCombatID, data.CurrentRound);
 
         _initialized = true;
+    }
+
+    public static void SaveRunHistory(long runStartTime)
+    {
+        SaveModel.SaveRunHistory(cardStats, runStartTime);
+    }
+
+    public static void LoadRunHistory(string runString)
+    {
+        _ignoreNextCreation = 2;
+
+        var data = SaveModel.LoadRunHistory(runString);
+
+        if (data == null)
+        {
+            ModLog.Warning("No run history save data found for this run, cannot load card stats.");
+            return;
+        }
+
+        cardStats = data;
     }
     #endregion
 }

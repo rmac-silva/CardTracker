@@ -12,10 +12,13 @@ public static class PlayerCreationPatch
 {
     static void Postfix(Player __result)
     {
-        ModLog.Info("Initializing for a new run.");
-        CardRegistrar.InitializeForNewRun();
-        CardRegistrar.LoadInitialDeck(__result.Deck.Cards);
-        CombatManager.InitializeForNewRun();
+        if (!CardRegistrar.ShouldIgnoreNextCreation())
+        {
+            ModLog.Info("Initializing for a new run.");
+            CardRegistrar.InitializeForNewRun();
+            CardRegistrar.LoadInitialDeck(__result.Deck.Cards);
+            CombatManager.InitializeForNewRun();
+        }
     }
 }
 // [HarmonyPatch(
