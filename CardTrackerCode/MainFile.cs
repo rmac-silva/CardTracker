@@ -18,7 +18,7 @@ public partial class MainFile : Node
         Harmony harmony = new(ModId);
 
         harmony.PatchAll();
-
+        SaveModel.CleanupOldRunHistory();
 
         ModLog.Init();
         ModLog.Info("CardTracker initialized successfully.");
