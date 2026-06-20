@@ -57,10 +57,11 @@ public static class CombatStartPatch
 {
     static void Postfix(CombatRoom __instance, IRunState? runState, bool isRestoringRoomStackBase)
     {
+        //Not an elite, not a boss or not a normal monster room, so we shouldn't be in combat
         if (
             __instance.RoomType != RoomType.Elite
-            || __instance.RoomType != RoomType.Boss
-            || __instance.RoomType != RoomType.Monster
+            && __instance.RoomType != RoomType.Boss
+            && __instance.RoomType != RoomType.Monster
         )
         {
             ModLog.Info("Entered non-combat room, not notifying CombatManager.");

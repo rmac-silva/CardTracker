@@ -1,9 +1,10 @@
-using MegaCrit.Sts2.Core.Context;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Runs;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Models.Powers;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.HoverTips;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Runs;
+
 /// <summary>
 /// This class will hold a dictionary, containing <CardId, ICardInfo> pairs. It will
 /// store the card stats for each card type (Strike, Bash, etc...).
@@ -22,65 +23,47 @@ public static class CardRegistrar
 
     public static void RegisterCardAdded(CardModel card)
     {
-        var lookupId = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
-        lookupId = card.Enchantment != null ? $"{lookupId}_ENCHANTED" : lookupId;
-        cardStats.TryGetValue(lookupId, out ICardInfo? cardInfo);
-        if (cardInfo != null)
+        ModLog.Info($"[CardAdded] We are currently in a combat: {CombatManager._isInCombat}.");  
+        if (CombatManager._isInCombat)
         {
-            if (CombatManager._isInCombat)
-            {
-                //We're creating a card mid-combat, that already exists. We want to ignore it.
-                cardsGeneratedThisCombat.Add(card);
-            }
-
-            return; //We already have info on this card or we're in combat. Do nothing.
+            ModLog.Info($"[CardAdded] Card {card.Id.Entry} was generated during combat, adding to temporary cards list.");
+            cardsGeneratedThisCombat.Add(card);
         }
-        else
+
+        var lookupId = GetLookupId(card);
+
+        if (cardStats.ContainsKey(lookupId))
         {
-            if (CombatManager._isInCombat)
-            {
-                //We're creating a card mid-combat, that already exists. We want to ignore it.
-                ModLog.Info(
-                    $"[CardAdded] Card {lookupId} added mid-combat, adding to generated cards list to ignore for stats."
-                );
-                cardsGeneratedThisCombat.Add(card);
-                return; //Don't add it to the dictionary
-            }
+            return;
+        }
 
-            ModLog.Info($"[CardAdded] Registering new card {lookupId} in stats dictionary.");
-            //Register the card as soon as it's added to the deck.
-            ICardInfo? newCardInfo = GetNewCardInfo(card);
+        ModLog.Info($"[CardAdded] Registering new card {lookupId} in stats dictionary.");
+        ICardInfo? newCardInfo = GetNewCardInfo(card);
 
-            if (newCardInfo == null)
-            {
-                ModLog.Warning(
-                    $"[CardAdded] Failed to create card info for card {card.Id.Entry} of type {card.Type}"
-                );
-                return;
-            }
-
-            ModLog.Info(
-                $"[CardAdded] Created new card info for card {card.Id.Entry} of type {card.Type}"
+        if (newCardInfo == null)
+        {
+            ModLog.Warning(
+                $"[CardAdded] Failed to create card info for card {card.Id.Entry} of type {card.Type}"
             );
+            return;
+        }
 
-            cardStats[lookupId] = newCardInfo;
+        cardStats[lookupId] = newCardInfo;
 
-            //If it's a power, add to the list of active powers to track uptime
-            if (cardInfo is PowerCardInfo)
-            {
-                activePowers.Add(lookupId);
-            }
+        //If it's a power, add to the list of active powers to track uptime
+        if (newCardInfo is PowerCardInfo)
+        {
+            activePowers.Add(lookupId);
         }
     }
 
     public static void RegisterCardPlayed(CardModel card)
     {
-        var lookupId = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
-        lookupId = card.Enchantment != null ? $"{lookupId}_ENCHANTED" : lookupId;
+        var lookupId = GetLookupId(card);
 
         cardStats.TryGetValue(lookupId, out ICardInfo? cardInfo);
 
-        if (cardInfo != null && !WasCardGeneratedThisCombat(card)) //If we have info on this card and it wasn't generated this combats
+        if (cardInfo != null) //If we have info on this card and it wasn't generated this combats
         {
             cardInfo.TimesPlayed++;
 
@@ -95,37 +78,17 @@ public static class CardRegistrar
         }
         else
         {
-            return; //We don't have info on this card, which means it was added mid-combat
-            // //This shouldn't happen because you draw before playing, but still could with things like Hellraiser
-            // ICardInfo? newCardInfo = GetNewCardInfo(card);
-
-            // if (newCardInfo == null)
-            // {
-            //     ModLog.Warning(
-            //         $"Failed to create card info for card {card.Id.Entry} of type {card.Type}"
-            //     );
-            //     return;
-            // }
-
-            // ModLog.Info($"[CardPlayed] Created new card info for card {card.Id.Entry} of type {card.Type}");
-            // newCardInfo.TimesPlayed = 1;
-            // cardStats[lookupId] = newCardInfo;
-
-            // //If it's a power, add to the list of active powers to track uptime
-            // if (cardInfo is PowerCardInfo)
-            // {
-            //     activePowers.Add(lookupId);
-            // }
+            return; //We don't have info on this card, ignore-it
         }
     }
 
     public static void RegisterCardDrawn(CardModel card)
     {
-        var lookupId = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
-        lookupId = card.Enchantment != null ? $"{lookupId}_ENCHANTED" : lookupId;
+        var lookupId = GetLookupId(card);
 
         cardStats.TryGetValue(lookupId, out ICardInfo? cardInfo);
-        if (cardInfo != null && !WasCardGeneratedThisCombat(card)) //If we have info on this card and it wasn't generated this combat
+
+        if (cardInfo != null) //If we have info on this card and it wasn't generated this combat
         {
             cardInfo.TimesDrawn++;
 
@@ -134,19 +97,7 @@ public static class CardRegistrar
         }
         else
         {
-            return; //We don't have info on this card, which means it was added mid-combat
-            // ICardInfo? newCardInfo = GetNewCardInfo(card);
-
-            // if (newCardInfo == null)
-            // {
-            //     ModLog.Warning(
-            //         $"Failed to create card info for card {card.Id.Entry} of type {card.Type}"
-            //     );
-            //     return;
-            // }
-            // ModLog.Info($"[CardDrawn] Created new card info for card {card.Id.Entry} of type {card.Type}");
-            // newCardInfo.TimesDrawn = 1;
-            // cardStats[lookupId] = newCardInfo;
+            return; //We don't have info on this card, ignore it.
         }
     }
 
@@ -214,8 +165,7 @@ public static class CardRegistrar
     #region Getters
     public static string GetCardInfo(CardModel card)
     {
-        var cardId = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
-        cardId = card.Enchantment != null ? $"{cardId}_ENCHANTED" : cardId;
+        var cardId = GetLookupId(card);
 
         cardStats.TryGetValue(cardId, out ICardInfo? cardInfo);
 
@@ -225,17 +175,17 @@ public static class CardRegistrar
             return "";
         }
 
-        return GetFormattedString(cardInfo);
+        return GetFormattedString(cardInfo, cardId);
     }
 
     public static bool HasCardInfo(CardModel card)
     {
-        var lookupId = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
-        lookupId = card.Enchantment != null ? $"{lookupId}_ENCHANTED" : lookupId;
+        var lookupId = GetLookupId(card);
+
         cardStats.TryGetValue(lookupId, out ICardInfo? info);
 
         // if (info == null || (info.TimesPlayed == 0 && info.TimesDrawn == 0))
-        if (info == null || WasCardGeneratedThisCombat(card))
+        if (info == null)
         {
             return false;
         }
@@ -248,6 +198,17 @@ public static class CardRegistrar
     #endregion
 
     #region Auxiliary Methods
+
+    private static string GetLookupId(CardModel card)
+    {
+        var id = card.IsUpgraded ? $"{card.Id.Entry}_UPGRADED" : card.Id.Entry;
+        id = card.Enchantment != null ? $"{id}_ENCHANTED" : id;
+        if (WasCardGeneratedThisCombat(card))
+        {
+            id = $"{id}_TEMPORARY";
+        }
+        return id;
+    }
 
     private static ICardInfo? GetNewCardInfo(CardModel card)
     {
@@ -266,7 +227,7 @@ public static class CardRegistrar
         }
     }
 
-    private static string GetFormattedString(ICardInfo? cardInfo)
+    private static string GetFormattedString(ICardInfo? cardInfo, string cardId)
     {
         if (cardInfo == null)
             return "No information available.";
@@ -274,14 +235,14 @@ public static class CardRegistrar
         switch (cardInfo)
         {
             case AttackCardInfo attackInfo:
-                return $"Times Played: {attackInfo.TimesPlayed}\nTimes Drawn: {attackInfo.TimesDrawn}\nPlay Rate: {(attackInfo.TimesDrawn > 0 ? ((float)attackInfo.TimesPlayed / attackInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}";
+                return $"{(cardId.EndsWith("_TEMPORARY") ? "[blue]Temporary[/blue]\n" : "")}Times Played: {attackInfo.TimesPlayed}\nTimes Drawn: {attackInfo.TimesDrawn}\nPlay Rate: {(attackInfo.TimesDrawn > 0 ? ((float)attackInfo.TimesPlayed / attackInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}";
 
             case SkillCardInfo skillInfo:
-                return $"Times Played: {skillInfo.TimesPlayed}\nTimes Drawn: {skillInfo.TimesDrawn}\nPlay Rate: {(skillInfo.TimesDrawn > 0 ? ((float)skillInfo.TimesPlayed / skillInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}";
+                return $"{(cardId.EndsWith("_TEMPORARY") ? "[blue]Temporary[/blue]\n" : "")}Times Played: {skillInfo.TimesPlayed}\nTimes Drawn: {skillInfo.TimesDrawn}\nPlay Rate: {(skillInfo.TimesDrawn > 0 ? ((float)skillInfo.TimesPlayed / skillInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}";
 
             case PowerCardInfo powerInfo:
                 //TODO - add power uptime
-                return $"Times Played: {powerInfo.TimesPlayed}\nTimes Drawn: {powerInfo.TimesDrawn}\nPlay Rate: {(powerInfo.TimesDrawn > 0 ? ((float)powerInfo.TimesPlayed / powerInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}\nPower Uptime: {(powerInfo.TotalRoundsPassed > 0 ? ((float)powerInfo.RoundsActive / powerInfo.TotalRoundsPassed * 100).ToString("F2") + "%" : "N/A")}";
+                return $"{(cardId.EndsWith("_TEMPORARY") ? "[blue]Temporary[/blue]\n" : "")}Times Played: {powerInfo.TimesPlayed}\nTimes Drawn: {powerInfo.TimesDrawn}\nPlay Rate: {(powerInfo.TimesDrawn > 0 ? ((float)powerInfo.TimesPlayed / powerInfo.TimesDrawn * 100).ToString("F2") + "%" : "N/A")}\nPower Uptime: {(powerInfo.TotalRoundsPassed > 0 ? ((float)powerInfo.RoundsActive / powerInfo.TotalRoundsPassed * 100).ToString("F2") + "%" : "N/A")}";
 
             default:
                 return "No information available.";
@@ -306,28 +267,26 @@ public static class CardRegistrar
     public static List<IHoverTip> ModifyHoverTooltip(CardModel card)
     {
         var baseTooltip = new HoverTip(
-                ModelDb.Power<StrengthPower>(),
-                "Some test description",
-                false
-            );
+            ModelDb.Power<StrengthPower>(),
+            "Some test description",
+            false
+        );
 
-            var newTooltip = baseTooltip with { Id = "CardTracker_CustomTip", IsSmart = false };
+        var newTooltip = baseTooltip with { Id = "CardTracker_CustomTip", IsSmart = false };
 
-            var traverse = Traverse.Create(newTooltip);
+        var traverse = Traverse.Create(newTooltip);
 
-            traverse.Property("Title").SetValue("CardTracker");
-            traverse
-                .Property("Description")
-                .SetValue(CardRegistrar.GetCardInfo(card));
-            traverse.Property("Icon").SetValue(null);
+        traverse.Property("Title").SetValue("CardTracker");
+        traverse.Property("Description").SetValue(CardRegistrar.GetCardInfo(card));
+        traverse.Property("Icon").SetValue(null);
 
-            newTooltip = traverse.GetValue<HoverTip>();
+        newTooltip = traverse.GetValue<HoverTip>();
 
-            //Add the new tooltip to the list
-            var modifiedHoverTips = card.HoverTips.ToList();
-            modifiedHoverTips.Add(newTooltip);
-            
-            return modifiedHoverTips;
+        //Add the new tooltip to the list
+        var modifiedHoverTips = card.HoverTips.ToList();
+        modifiedHoverTips.Add(newTooltip);
+
+        return modifiedHoverTips;
     }
 
     #endregion
