@@ -1,5 +1,6 @@
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
@@ -48,7 +49,10 @@ public static class CardGeneratedPatch
     {
         foreach (CardModel card in cards)
         {
-            CardRegistrar.RegisterCardAdded(card);
+            if(LocalContext.IsMe(card.Owner))
+            {
+                CardRegistrar.RegisterCardAdded(card);
+            }
         }
     }
 }
@@ -69,6 +73,11 @@ public static class CardTransformedPatch
             {
                 foreach (CardPileAddResult res in task.Result)
                 {
+                    if(!LocalContext.IsMe(res.cardAdded?.Owner))
+                    {
+                        return;
+                    }
+                    
                     ModLog.Info(
                         $"CardTransformedPatch: Transformation finished. Registering replacement: {res.cardAdded?.Id.Entry}"
                     );

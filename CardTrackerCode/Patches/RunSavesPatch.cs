@@ -34,7 +34,7 @@ public static class SaveRunPatch
 {
     static void Prefix(Task __result, SerializableRun save, bool isMultiplayer)
     {
-        ModLog.Info("Saving run, saving relic stat cache...");
+        ModLog.Info("Saving run, saving card stat cache...");
         CardRegistrar.SaveCache(isMultiplayer);
     }
 }
@@ -44,7 +44,7 @@ public static class DeleteCurrentRunSP
 {
     static void Prefix()
     {
-        ModLog.Info("Deleting current run, saving relic stat cache...");
+        ModLog.Info("Deleting current run, saving card stat cache...");
 
         CardRegistrar.DeleteCache(false);
     }
@@ -55,7 +55,7 @@ public static class DeleteCurrentRunMP
 {
     static void Prefix()
     {
-        ModLog.Info("Deleting current run, saving relic stat cache...");
+        ModLog.Info("Deleting current run, saving card stat cache...");
 
         CardRegistrar.DeleteCache(true);
     }
@@ -66,7 +66,7 @@ public static class RunHistorySaver
 {
     static void Prefix(RunHistory history)
     {
-        ModLog.Info("Saving run history, saving relic stat cache...");
+        ModLog.Info("Saving run history, saving card stat cache...");
         CardRegistrar.SaveRunHistory(history.StartTime);
     }
 }

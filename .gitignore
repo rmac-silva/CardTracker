@@ -8,6 +8,7 @@ publish/
 Properties/
 packages/
 .editorconfig
+!.editorconfig
 *.user
 Directory.Build.props
 CardTracker.sln

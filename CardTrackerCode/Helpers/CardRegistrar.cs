@@ -1,3 +1,4 @@
+using System.Reflection;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.HoverTips;
@@ -266,23 +267,22 @@ public static class CardRegistrar
 
     public static List<IHoverTip> ModifyHoverTooltip(CardModel card)
     {
-        var baseTooltip = new HoverTip(
+        object boxedTip = new HoverTip(
             ModelDb.Power<StrengthPower>(),
-            "Some test description",
-            false
+            CardRegistrar.GetCardInfo(card),
+            isSmart: false
         );
 
-        var newTooltip = baseTooltip with { Id = "CardTracker_CustomTip", IsSmart = false };
+        var type = typeof(HoverTip);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
 
-        var traverse = Traverse.Create(newTooltip);
+        type.GetField("<Id>k__BackingField", flags)?.SetValue(boxedTip, "CardTracker_CustomTip");
+        type.GetField("<Title>k__BackingField", flags)?.SetValue(boxedTip, "CardTracker");
+        type.GetField("<Icon>k__BackingField", flags)?.SetValue(boxedTip, null);
+        type.GetField("<IsSmart>k__BackingField", flags)?.SetValue(boxedTip, false);
 
-        traverse.Property("Title").SetValue("CardTracker");
-        traverse.Property("Description").SetValue(CardRegistrar.GetCardInfo(card));
-        traverse.Property("Icon").SetValue(null);
+        var newTooltip = (HoverTip)boxedTip;
 
-        newTooltip = traverse.GetValue<HoverTip>();
-
-        //Add the new tooltip to the list
         var modifiedHoverTips = card.HoverTips.ToList();
         modifiedHoverTips.Add(newTooltip);
 

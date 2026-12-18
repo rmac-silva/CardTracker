@@ -1,4 +1,5 @@
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Runs;
@@ -12,7 +13,10 @@ public static class CardAddedPatch
         List<AbstractModel> modifyingModels
     )
     {
-        ModLog.Info($"CardAddedPatch: Card being added to deck: {card.Id.Entry}");
-        CardRegistrar.RegisterCardAdded(card);
+        if(LocalContext.IsMe(card.Owner))
+        {    
+            ModLog.Info($"CardAddedPatch: Card being added to deck: {card.Id.Entry}");
+            CardRegistrar.RegisterCardAdded(card);
+        }
     }
 }
